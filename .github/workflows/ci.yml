@@ -10,7 +10,10 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
 
@@ -45,6 +48,12 @@ jobs:
 
       - name: test
         run: go test -race ./...
+
+      - name: cross-compile
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          GOOS=windows go vet ./...
+          GOOS=darwin CGO_ENABLED=0 go vet ./...
 
       - name: govulncheck
         run: |

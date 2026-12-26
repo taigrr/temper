@@ -1,3 +1,5 @@
+// Command read prints readings from every attached TEMPer sensor once a
+// second until interrupted.
 package main
 
 import (
@@ -8,14 +10,14 @@ import (
 	"os/signal"
 	"time"
 
-	"github.com/taigrr/temper"
+	"github.com/taigrr/temper/v2"
 )
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 
-	tempers, err := temper.FindTempersWithContext(ctx)
+	tempers, err := temper.Find(ctx)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -30,27 +32,25 @@ func main() {
 		return
 	}
 
+	ticker := time.NewTicker(time.Second)
+	defer ticker.Stop()
 	for {
 		for _, dev := range tempers {
 			readCtx, cancel := context.WithTimeout(ctx, time.Second)
-
-			celsius, cErr := dev.ReadCWithContext(readCtx)
+			reading, err := dev.Read(readCtx)
 			cancel()
-			if cErr != nil {
-				log.Println(cErr)
+			if err != nil {
+				log.Println(err)
 				continue
 			}
-
-			fahrenheit := celsius*9.0/5.0 + 32.0
-
-			fmt.Printf("Read from %s: F: %.2f C: %.2f\n", dev.Descriptor(), fahrenheit, celsius)
+			fmt.Printf("%s: %.2f°F %.2f°C\n", dev, reading.Fahrenheit(), reading.Celsius())
 		}
 
 		select {
 		case <-ctx.Done():
 			fmt.Println("shutting down")
 			return
-		case <-time.After(time.Second):
+		case <-ticker.C:
 		}
 	}
 }
